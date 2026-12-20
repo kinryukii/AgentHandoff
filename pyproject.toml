@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agenthandoff-desktop"
+version = "0.1.0"
+description = "Preview project memory locally and hand it to another coding agent."
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+dependencies = ["PySide6-Essentials>=6.8,<7", "zstandard>=0.23,<1"]
+
+[project.gui-scripts]
+agenthandoff = "agenthandoff.app:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "pyinstaller>=6.12,<7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+agenthandoff = ["locales/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "PLW1510"]
+
+[tool.ruff.lint.per-file-ignores]
+# The launch timer starts before importing Qt.
+"tools/measure_ui.py" = ["E402"]

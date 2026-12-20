@@ -1,0 +1,107 @@
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libxcb-cursor0
+      - run: python -m pip install ".[dev]"
+      - run: python -B -m pytest -q
+      - name: Exercise the installed application
+        run: python -B tools/launcher.py --smoke-test
+
+  package:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
+    needs: test
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ".[dev]"
+      - name: Verify the installer compiler and build both Windows packages
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          $sha = 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c'
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $sha) {
+            throw 'Inno Setup checksum mismatch.'
+          }
+          $tools = Join-Path $env:RUNNER_TEMP 'InnoSetup'
+          $options = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/SP-',('/DIR="' + $tools + '"'))
+          $process = Start-Process -FilePath $installer -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode) { throw 'Unable to install the compiler.' }
+          .\tools\build.ps1 -InnoCompiler (Join-Path $tools 'ISCC.exe') -Tag $env:GITHUB_REF_NAME
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          path: |
+            dist/AgentHandoff-*-windows-x64.zip
+            dist/AgentHandoff-*-setup-x64.exe
+            dist/SHA256SUMS
+
+  publish:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+          path: release
+      - name: Verify assets and publish a prerelease for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        working-directory: release
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Unexpected tag format.' }
+          $base = 'AgentHandoff-' + $tag.Substring(1)
+          $zip = "$base-windows-x64.zip"
+          $setup = "$base-setup-x64.exe"
+          $lines = @(Get-Content -LiteralPath 'SHA256SUMS')
+          if ($lines.Count -ne 2) { throw 'Unexpected checksum count.' }
+          foreach ($file in @($zip, $setup)) {
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($lines -cnotcontains "$hash  $file") { throw 'Release checksum mismatch.' }
+          }
+          gh release create $tag $zip $setup SHA256SUMS --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --title "AgentHandoff $tag" --notes "Windows x64 preview. Download the per-user installer or extract the portable ZIP. Check SHA256SUMS before running. The binaries are unsigned."
