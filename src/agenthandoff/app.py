@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from . import __version__, engine, store
 from .design import Banner, colors, icon, logo, style
 from .dialogs import Actions, box, combo, label
+from .workspace import Workspace
 
 LANGS = {"en": "English", "zh": "简体中文", "ja": "日本語"}
 
@@ -85,7 +86,7 @@ class Window(QMainWindow, Actions):
         self.quitting = False
         self.setWindowTitle("AgentHandoff")
         self.setWindowIcon(QIcon(logo()))
-        self.resize(880, 712)
+        self.resize(1020, 712)
         self.setMinimumSize(805, 675)
         self.refresh(persist=False)
 
@@ -161,9 +162,9 @@ class Window(QMainWindow, Actions):
         top.addWidget(self.preferences)
         shell.addWidget(header)
 
-        page = box(QVBoxLayout(), 0, 15)
+        project_page = QWidget()
+        page = box(QVBoxLayout(project_page), 0, 15)
         page.setContentsMargins(32, 19, 32, 15)
-        shell.addLayout(page, 1)
         tools = box(QHBoxLayout(), 0, 9)
         self.selector = combo(
             [q["name"] for q in self.config["projects"]] or [t["empty"]], self.config["index"]
@@ -343,6 +344,8 @@ class Window(QMainWindow, Actions):
         foot.addStretch()
         foot.addWidget(label("v" + __version__, "muted"))
         page.addLayout(foot)
+        self.workspace = Workspace(self, project_page, header, Job)
+        shell.addWidget(self.workspace, 1)
         self.setCentralWidget(root)
 
     def describe(self, entry):
@@ -459,7 +462,10 @@ def main():
             window.setAttribute(Qt.WA_DontShowOnScreen)
             window.show()
             app.processEvents()
-            assert window.grab().width() > 700
+            for page in window.workspace.nav:
+                window.workspace.nav[page].click()
+                app.processEvents()
+                assert window.workspace_page == page and window.grab().width() > 700
             window.close()
         return 0
     t = strings(

@@ -4,9 +4,19 @@
 
 **Switch agents. Keep your context.** Pick up a Claude Code session in Codex, or hand a project to another assistant without retelling the whole story. AgentHandoff builds a local Markdown folder with recent work, source links and a handoff note.
 
-[Windows downloads](https://github.com/kinryukii/AgentHandoff/releases) · v0.1.0 Beta · [MIT](LICENSE)
+[Windows downloads](https://github.com/kinryukii/AgentHandoff/releases) · [MIT](LICENSE)
 
 ![AgentHandoff showing a project and its connected agents](docs/screenshots/home-en.png)
+
+## Storage and recovery in the 0.2.0 source build
+
+1. Open **Storage → Scan now** to count local Codex files, the history database and detected runtimes. Only file information and a small set of thread metadata are read. The 10 GB target is advisory. Daily totals support 7 and 30 day comparisons when both dates were measured.
+2. In **Sessions**, filter by workspace or ID. Select eligible rows and confirm **Archive selected**. Use the older-version filter to update sessions that changed. Recent edits (24 hours), uncertain sources, branches and agents are protected. Scanning and project sync never archive raw data.
+3. In **Recovery**, list versions, verify them and restore a separate plaintext JSONL copy. The original, Codex databases and existing copies stay in place. This does not validate reopening a chat in Codex or free disk space.
+
+**Raw archives contain unfiltered private data and may include credentials.** They are compressed without encryption, outside the project's Drive export. On Windows use a private fixed local D: drive and restrict access to `D:\AgentHandoff-Storage`. Never put that directory under a sync service. Keep the index with the object files. Non-Windows builds use the app's local data folder.
+
+**Search** finds text and line numbers in generated project Markdown. **Drive check** compares the current manifest, local receipts and the bound desktop folder without sending files. Reading online files may trigger downloads. Only the Drive service can confirm remote delivery.
 
 ## Your first handoff
 

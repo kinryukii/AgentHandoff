@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Add a three-language storage dashboard with a metadata-only Codex inventory, daily samples and capacity warnings.
+- Support explicit, local-only versioned session backups, Zstandard reuse, content deduplication, verification and isolated recovery.
+- Search generated project Markdown with file and line references, and check Drive desktop copies against receipts without publishing.
+- Keep project synchronization, history, bindings and privacy filters separate from local originals.
+
 ## 0.1.0 Beta
 
 - Add a Windows desktop interface in English, Simplified Chinese and Japanese with light and dark themes.
