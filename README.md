@@ -8,7 +8,13 @@ AgentHandoff is a Windows desktop app that turns local Codex and Claude Code con
 
 [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Privacy and security](SECURITY.md) · [MIT license](LICENSE)
 
-> **Which version should I use?** This guide covers **0.3.0** on `main`. The [Windows installer and portable ZIP](https://github.com/kinryukii/AgentHandoff/releases/tag/v0.1.0) are the **0.1.0** preview. To use Evidence, Backups and Maintenance, follow [Run from source](#run-from-source).
+## Windows x64 · 0.3.0 preview
+
+[Download the installer](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-setup-x64.exe) · [Portable ZIP](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-windows-x64.zip) · [SHA256SUMS](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/SHA256SUMS) · [Release page](https://github.com/kinryukii/AgentHandoff/releases/tag/v0.3.0)
+
+Close AgentHandoff before upgrading. Run the installer for your Windows account, or extract the entire ZIP to a new folder and open `AgentHandoff.exe`. Both downloads include the runtime. No separate Python installation is required.
+
+The binaries are unsigned. Before running one, compare its SHA-256 hash with the entry for that filename in `SHA256SUMS`.
 
 ## Your first handoff
 
@@ -19,7 +25,7 @@ AgentHandoff is a Windows desktop app that turns local Codex and Claude Code con
 
 ![AgentHandoff 0.1.0 showing a project and its sources](docs/screenshots/home-en.png)
 
-*The screenshot shows the 0.1.0 preview. Navigation has changed in the source build.*
+*The screenshot shows the 0.1.0 preview. Navigation has changed in 0.3.0.*
 
 ## Find your place
 

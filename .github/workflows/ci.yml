@@ -65,6 +65,22 @@ jobs:
           $process = Start-Process -FilePath $installer -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
           if ($process.ExitCode) { throw 'Unable to install the compiler.' }
           .\tools\build.ps1 -InnoCompiler (Join-Path $tools 'ISCC.exe') -Tag $env:GITHUB_REF_NAME
+      - name: Install and smoke-test the setup package on the Windows runner
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $setup = Join-Path $PWD "dist/AgentHandoff-$version-setup-x64.exe"
+          $target = Join-Path $env:RUNNER_TEMP 'AgentHandoff install test'
+          $options = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',('/DIR="' + $target + '"'))
+          $install = Start-Process -FilePath $setup -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)." }
+          $app = Join-Path $target 'AgentHandoff.exe'
+          $original = Get-FileHash -LiteralPath 'dist/AgentHandoff/AgentHandoff.exe' -Algorithm SHA256
+          if ((Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash -ne $original.Hash) {
+            throw 'Installed executable differs from the frozen application.'
+          }
+          $test = Start-Process -FilePath $app -WorkingDirectory $target -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Installed smoke test exited with $($test.ExitCode)." }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
@@ -104,4 +120,4 @@ jobs:
             $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($lines -cnotcontains "$hash  $file") { throw 'Release checksum mismatch.' }
           }
-          gh release create $tag $zip $setup SHA256SUMS --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --title "AgentHandoff $tag" --notes "Windows x64 preview. Download the per-user installer or extract the portable ZIP. Check SHA256SUMS before running. The binaries are unsigned."
+          gh release create $tag $zip $setup SHA256SUMS --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --title "AgentHandoff $tag" --notes "Windows x64 preview. Download the per-user installer or extract the portable ZIP. Check SHA256SUMS before running. The binaries are unsigned. [Changelog](https://github.com/$env:GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) · [简体中文](https://github.com/$env:GITHUB_REPOSITORY/blob/$tag/README.zh-CN.md) · [日本語](https://github.com/$env:GITHUB_REPOSITORY/blob/$tag/README.ja.md)"

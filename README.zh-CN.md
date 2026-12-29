@@ -8,7 +8,13 @@ AgentHandoff 是一款以 Windows 为主的桌面应用。它把 Codex、Claude 
 
 [更新日志](CHANGELOG.md) · [开发计划](ROADMAP.md#zh-cn) · [隐私与安全](SECURITY.md) · [MIT 许可](LICENSE)
 
-> **版本选择**　本文介绍 `main` 分支的 **0.3.0 源码版**。GitHub 上的 [Windows 预览版安装包和便携包](https://github.com/kinryukii/AgentHandoff/releases/tag/v0.1.0) 为 **0.1.0**。要使用经验库、版本备份和空间维护，请按下文步骤从源码启动。
+## Windows x64 · 0.3.0 预览版
+
+[下载安装包](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-setup-x64.exe) · [下载便携包](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-windows-x64.zip) · [SHA-256 校验清单](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/SHA256SUMS) · [发布页](https://github.com/kinryukii/AgentHandoff/releases/tag/v0.3.0)
+
+升级前请先退出 AgentHandoff。安装包会安装到当前 Windows 用户目录。使用便携版时，请将 ZIP 完整解压到新文件夹，再打开 `AgentHandoff.exe`。两种方式都无需单独安装 Python。
+
+安装包和便携版均未做代码签名。运行前，请将下载文件的 SHA-256 与 `SHA256SUMS` 中对应文件名的值核对。
 
 ## 第一次交接
 
@@ -19,7 +25,7 @@ AgentHandoff 是一款以 Windows 为主的桌面应用。它把 Codex、Claude 
 
 ![AgentHandoff 0.1.0 中文主界面](docs/screenshots/home-zh.png)
 
-*图为 0.1.0 预览版，源码版的导航已有调整。*
+*图为 0.1.0 预览版，0.3.0 的导航已有调整。*
 
 ## 从哪里接着做
 

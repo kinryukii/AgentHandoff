@@ -8,7 +8,13 @@ AgentHandoff は Windows 向けのデスクトップアプリです。Codex や 
 
 [更新履歴](CHANGELOG.md) · [開発計画](ROADMAP.md#ja) · [プライバシーとセキュリティ](SECURITY.md) · [MIT ライセンス](LICENSE)
 
-> **バージョンの選び方**　このガイドは `main` の **0.3.0 ソース版**を対象としています。[Windows 版インストーラーとポータブル ZIP](https://github.com/kinryukii/AgentHandoff/releases/tag/v0.1.0) は **0.1.0 プレビュー版**です。経験ライブラリ、世代別バックアップ、容量管理を使う場合は、下記の手順でソースから起動してください。
+## Windows x64 · 0.3.0 プレビュー版
+
+[インストーラー](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-setup-x64.exe) · [ポータブル ZIP](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-windows-x64.zip) · [SHA-256 一覧](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/SHA256SUMS) · [リリースページ](https://github.com/kinryukii/AgentHandoff/releases/tag/v0.3.0)
+
+更新前に AgentHandoff を終了してください。インストーラーは現在の Windows ユーザー用にアプリをインストールします。ポータブル版は ZIP 全体を新しいフォルダーに展開し、`AgentHandoff.exe` を開いてください。どちらも Python の追加インストールは不要です。
+
+配布ファイルは未署名です。実行前にダウンロードしたファイルの SHA-256 を `SHA256SUMS` の該当する値と照合してください。
 
 ## 初めての引き継ぎ
 
@@ -19,7 +25,7 @@ AgentHandoff は Windows 向けのデスクトップアプリです。Codex や 
 
 ![AgentHandoff 0.1.0 日本語版のホーム画面](docs/screenshots/home-ja.png)
 
-*画像は 0.1.0 プレビュー版です。ソース版では画面の構成が変わっています。*
+*画像は 0.1.0 プレビュー版です。0.3.0 では画面の構成が変わっています。*
 
 ## 作業を再開するには
 

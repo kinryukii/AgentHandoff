@@ -2,19 +2,22 @@
 
 [English guide](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Roadmap](ROADMAP.md)
 
-Dates below refer to source commits. Windows packages are listed separately on [GitHub Releases](https://github.com/kinryukii/AgentHandoff/releases).
+Each version links to its Windows preview or source commit. Find all available packages on [GitHub Releases](https://github.com/kinryukii/AgentHandoff/releases).
 
-## Unreleased
+## 0.3.0
+
+[Windows x64 preview · 2026-12-29](https://github.com/kinryukii/AgentHandoff/releases/tag/v0.3.0) · [Installer](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-setup-x64.exe) · [Portable ZIP](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/AgentHandoff-0.3.0-windows-x64.zip) · [SHA256SUMS](https://github.com/kinryukii/AgentHandoff/releases/download/v0.3.0/SHA256SUMS)
+
+### Windows packages
+
+- Install for the current Windows user or extract the portable ZIP into a new folder. Both builds include the runtime and are unsigned.
+- Test the installer on a clean Windows runner and launch the installed application before publishing.
 
 ### Documentation
 
 - Rewrote the English, Simplified Chinese and Japanese guides around a first handoff, finding a past decision, checking Drive delivery and recovering records.
-- Clarified which features require the source build and how a filtered project backup differs from a raw local archive.
-- Added a [roadmap](ROADMAP.md) for automatic recognition and management. **Planned. Development has not started.** This documentation update changes no application behavior.
-
-## 0.3.0
-
-[Source commit · 2026-12-29](https://github.com/kinryukii/AgentHandoff/commit/af28018686eb92a4c0f3b8314536ac30e1446b45)
+- Added direct download links and explained how a filtered project backup differs from a raw local archive.
+- Added a [roadmap](ROADMAP.md) for automatic recognition and management. **Planned. Development has not started.**
 
 ### Evidence
 
