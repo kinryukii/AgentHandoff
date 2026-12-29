@@ -6,11 +6,15 @@ Opening AgentHandoff does not start a session scan. **Sync now** reads local sou
 
 Choosing a Drive root and saving the binding creates marker and navigation files. Verify the signed-in account and the target's permissions yourself. The marker helps detect an accidental mount change. It cannot authenticate a Google account or prove that a folder is private. A copy of a marker can also be copied to another disk. After reviewing the file list and actual text, **Send to Drive** writes the approved snapshot and updates the index. Wait for Drive to finish uploading. Each computer should use its own project folder. This beta does not merge concurrent changes across machines.
 
+## Versioned project backups
+
+The separate backup area on a bound desktop drive contains compressed copies of delivered, filtered project documents and a sequence of manifests. Content addressing does not encrypt these documents. Check access permissions and keep the target marker, manifests and objects together. Versions share objects. Deleting an object may break multiple versions. Local integrity checks do not prove server receipt or defend against malicious replacement of the whole backup tree. Recovery needs the configured project identifier and matching drive binding even if a live project folder is gone.
+
 ## Local originals
 
 The storage scan reads directory metadata and selected thread index fields. It stores daily totals locally. The optional local archive is a separate trust boundary. Once explicitly selected and confirmed, full raw session files can contain sensitive text, system messages, tokens or tool output. They bypass the text filters used to generate shareable project memory. They never enter the project's automatic source list or the Drive manifest. Protect the archive disk and its restore folders with OS permissions and disk encryption. Keep them outside all synchronized folders. Do not import the restored JSONL into a public project.
 
-Checksums detect damage and changes relative to the local index. They cannot authenticate an attacker-controlled archive. Restore writes an isolated plaintext copy. The app does not delete sources or write to live Codex databases. It does not attest to client resume, ownership of a cloud account or web upload completion.
+Checksums detect damage and changes relative to the local index. They cannot authenticate an attacker-controlled archive. Restore writes an isolated plaintext copy. The app does not delete sources or write to live Codex databases. Optional Windows storage maintenance changes only the NTFS compression setting of eligible originals after a verified trial recovery and exclusive source check. Disable scheduled compression before manually changing managed files. It does not attest to client resume, ownership of a cloud account or web upload completion.
 
 ## Trust boundaries
 

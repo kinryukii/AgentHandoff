@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Add category and task search, revalidated context and linked sources.
+- Preserve reviewed deliveries in versioned compressed snapshots with conflict detection and isolated restore.
+- Add reversible, opt-in NTFS maintenance, hourly inventory and capacity monitoring. Protect recent, in-use, unverified and ambiguous sessions.
+
 ## 0.2.0
 
 - Add a three-language storage dashboard with a metadata-only Codex inventory, daily samples and capacity warnings.

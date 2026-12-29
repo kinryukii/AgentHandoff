@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agenthandoff-desktop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Preview project memory locally and hand it to another coding agent."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -8,6 +8,14 @@
 
 ![AgentHandoff showing a project and its connected agents](docs/screenshots/home-en.png)
 
+## Project history and maintenance in the 0.3.0 source build
+
+- **Evidence** searches generated project memory by phrase, task ID, date and category. Select a row to recheck the source and see nearby lines. Open related generated references from the same verified snapshot. Categories are search hints and cannot establish that a decision or test occurred.
+- **Backups** takes a version of the current reviewed, delivered project, including its generated conversation pages. Sync and review before sending. Back up only after sending to the bound Drive desktop account. Files use content-addressed Zstandard compression. Repeated snapshots reuse objects. Missing files, stale previews and conflicts stop the operation. A version is committed only after all referenced objects pass local checks. Verify any version or restore a separate local copy. Web upload still depends on Google Drive.
+- **Maintenance** lists protected files, estimates and reversible actions. On a fixed Windows NTFS volume, only main JSONL sessions idle for 30 days with a current, verified original can be compressed. Recovery is tested before compression. Files stay in place. Recheck to undo a managed change. Estimates use archive sizes and can differ from NTFS savings.
+
+Hourly checks and automatic compression are separate, opt-in controls. Leave the app open to run them. Automatic compression starts at 9.5 GB, skips manually reversed versions and never deletes files, uploads data or creates raw archives. Keep an independent copy of important material.
+
 ## Storage and recovery in the 0.2.0 source build
 
 1. Open **Storage → Scan now** to count local Codex files, the history database and detected runtimes. Only file information and a small set of thread metadata are read. The 10 GB target is advisory. Daily totals support 7 and 30 day comparisons when both dates were measured.

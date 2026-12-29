@@ -5,15 +5,18 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
+    QCheckBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
     QMessageBox,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QStackedWidget,
@@ -23,7 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import drive_check, find_memory, store
+from . import backup, drive_check, experience, maintenance, store
 from . import management as mg
 from .design import icon
 from .dialogs import box, combo, label
@@ -32,9 +35,11 @@ PAGES = (
     ("project", "book"),
     ("overview", "spark"),
     ("archive", "folder"),
+    ("upkeep", "settings"),
     ("recover", "clock"),
     ("search", "file"),
     ("drive", "cloud"),
+    ("versions", "copy"),
 )
 
 
@@ -144,22 +149,32 @@ class Workspace(QWidget):
         side.addStretch()
         self.stack.addWidget(panel)
         outer.addWidget(self.rail)
-        outer.addWidget(self.stack, 1)
+        right = box(QVBoxLayout(), 0, 0)
+        right.addWidget(self.stack, 1)
+        outer.addLayout(right, 1)
+        self.activity = QWidget()
+        strip = box(QVBoxLayout(self.activity), 0, 4)
+        strip.setContentsMargins(25, 0, 25, 10)
+        right.addWidget(self.activity)
         line = box(QHBoxLayout())
         self.message = label("", "muted", True)
         line.addWidget(self.message, 1)
         self.stop = self.button("stop", self.interrupt)
         self.stop.hide()
         line.addWidget(self.stop)
-        self.panel.addLayout(line)
+        strip.addLayout(line)
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
         self.progress.setFixedHeight(5)
         self.progress.hide()
-        self.panel.addWidget(self.progress)
+        strip.addWidget(self.progress)
         if self.view:
             self.display(self.view)
         self.show_page(getattr(win, "workspace_page", "project"))
+        if not hasattr(win, "space_timer"):
+            win.space_timer = QTimer(win)
+            win.space_timer.timeout.connect(lambda: win.workspace.scheduled())
+            win.space_timer.start(3600000)
 
     def resizeEvent(self, event):
         compact = event.size().width() < 940
@@ -177,6 +192,7 @@ class Workspace(QWidget):
 
     def show_page(self, key):
         self.win.workspace_page = key
+        self.activity.setVisible(key != "project")
         self.message.clear()
         for k, b in self.nav.items():
             b.setChecked(k == key)
@@ -193,10 +209,12 @@ class Workspace(QWidget):
         if self.win.job:
             return
         self.busy = True
+        self.activity.show()
         self.done = done
         self.header.setEnabled(False)
         self.rail.setEnabled(False)
         self.deck.setEnabled(False)
+        self.pages["project"].setEnabled(False)
         self.message.setText(self.t["wait"])
         self.progress.setRange(0, 0)
         self.progress.show()
@@ -221,6 +239,7 @@ class Workspace(QWidget):
         self.header.setEnabled(True)
         self.rail.setEnabled(True)
         self.deck.setEnabled(True)
+        self.pages["project"].setEnabled(True)
         self.progress.hide()
         self.stop.hide()
         self.message.clear()
@@ -229,6 +248,7 @@ class Workspace(QWidget):
             return
         archiving = getattr(self, "archiving", False)
         self.archiving = False
+        callback, self.done = self.done, None
         if job.error:
             if archiving:
                 # Cancel at a file boundary. Never hide versions committed before it.
@@ -242,10 +262,22 @@ class Workspace(QWidget):
                 self.show_sessions()
                 self.totals.setText(self.t["stale"])
             key = {"stopped": "stopped", "resync": "stale"}.get(job.error, "fail")
+            if self.win.workspace_page == "versions":
+                key = {
+                    "resync": "backupStale",
+                    "changed": "conflicted",
+                    "conflict": "conflicted",
+                    "mismatch": "conflicted",
+                    "damaged": "badBackup",
+                }.get(job.error, key)
             self.message.setText(self.t[key])
         else:
-            self.done(job.result)
-        self.done = None
+            callback(job.result)
+        if self.win.workspace_page == "project" and not self.busy:
+            if self.message.text():
+                self.win.message.setText(self.message.text())
+                self.win.message.setToolTip(self.message.text())
+            self.activity.hide()
 
     def build_overview(self, layout, top):
         t = self.t
@@ -293,6 +325,10 @@ class Workspace(QWidget):
         self.run(lambda tell: mg.inspect(self.win.config, tell), self.display)
 
     def display(self, view):
+        self.space.clearSelection()
+        self.candidates = []
+        fill(self.space, [])
+        self.gain.setText(self.t["intro"])
         self.win.inventory_view = self.view = view
         t = self.t
         r = view.report
@@ -561,6 +597,7 @@ class Workspace(QWidget):
 
     def build_search(self, layout, top):
         t = self.t
+        self.found = []
         layout.addWidget(label(t["lookup"] if self.win.fresh else t["noProject"], "muted", True))
         line = box(QHBoxLayout())
         self.query = QLineEdit()
@@ -569,41 +606,424 @@ class Workspace(QWidget):
         self.query.returnPressed.connect(self.search)
         self.query.setEnabled(self.win.fresh)
         line.addWidget(self.query, 1)
+        self.kind = combo([t["everything" if k == "all" else k] for k in experience.CATEGORIES])
+        line.addWidget(self.kind)
         self.go = self.button("go", self.search, True)
         self.go.setEnabled(self.win.fresh)
         line.addWidget(self.go)
         layout.addLayout(line)
-        self.results = table([t["source"], t["line"], t["excerpt"]], 2)
-        self.results.setColumnWidth(0, 215)
-        self.results.setColumnWidth(1, 65)
+        self.results = table([t[k] for k in ("category", "source", "line", "excerpt")], 3)
+        self.results.setColumnWidth(0, 105)
+        self.results.setColumnWidth(1, 196)
+        self.results.setColumnWidth(2, 62)
+        self.results.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.results.itemSelectionChanged.connect(self.show_hit)
         layout.addWidget(self.results, 1)
-        self.detail = label("", "muted", True)
-        self.detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.results.currentCellChanged.connect(self.detail_text)
+        self.detail = QPlainTextEdit()
+        self.detail.setReadOnly(True)
+        self.detail.setMaximumHeight(145)
         layout.addWidget(self.detail)
+        self.more = self.button("context", self.context)
+        self.more.setEnabled(False)
+        self.links = combo([])
+        self.links.setMaximumWidth(375)
+        self.ref_button = self.button("related", self.read_reference)
+        self.links.hide()
+        self.ref_button.hide()
+        tools = box(QHBoxLayout())
+        tools.addWidget(self.more, 1)
+        tools.addWidget(self.links)
+        tools.addWidget(self.ref_button)
+        layout.addLayout(tools)
 
-    def detail_text(self, i, *_):
-        if i >= 0 and self.results.item(i, 2):
-            self.detail.setText(
-                self.results.item(i, 0).text()
-                + "  ·  "
-                + self.results.item(i, 1).text()
-                + "\n"
-                + self.results.item(i, 2).text()
+    def show_hit(self):
+        rows = selected(self.results)
+        self.more.setEnabled(bool(rows))
+        self.links.clear()
+        related = self.found[rows[0]].related if rows else ()
+        self.links.addItems(list(related))
+        self.links.setVisible(bool(related))
+        self.ref_button.setVisible(bool(related))
+        if rows:
+            h = self.found[rows[0]]
+            title = f"{h.file}   ·   {h.line}   ·   {h.date}"
+            links = "\n" + self.t["related"] + "   " + " · ".join(h.related) if h.related else ""
+            self.detail.setPlainText(title + "\n" + h.excerpt + links)
+        else:
+            self.detail.clear()
+
+    def read_reference(self):
+        rows = selected(self.results)
+        if not rows:
+            return
+        hit = self.found[rows[0]]
+        name = self.links.currentText()
+        self.run(
+            lambda tell: experience.reference(self.win.project, hit, name),
+            lambda text: self.detail.setPlainText(name + "\n" + text),
+        )
+
+    def context(self):
+        rows = selected(self.results)
+        if rows:
+            h = self.found[rows[0]]
+            self.run(
+                lambda tell: experience.context(self.win.project, h),
+                lambda text: self.detail.setPlainText(f"{h.file}   ·   {h.line}\n" + text),
             )
 
     def search(self):
-        q = self.query.text().strip()
-        if not q or not self.win.fresh:
+        if not self.win.fresh:
             return
+        q = self.query.text().strip()
+        kind = experience.CATEGORIES[self.kind.currentIndex()]
         self.detail.clear()
         fill(self.results, [])
 
         def done(hits):
-            fill(self.results, [(h.file, h.line, h.excerpt) for h in hits])
+            self.found = hits
+            fill(self.results, [(self.t[h.category], h.file, h.line, h.excerpt) for h in hits])
             self.message.setText(self.t["hits"].format(len(hits)))
+            if hits:
+                self.results.selectRow(0)
 
-        self.run(lambda tell: find_memory.search(self.win.project, q), done)
+        self.run(lambda tell: experience.search(self.win.project, q, kind, tell), done)
+
+    def build_versions(self, layout, top):
+        t = self.t
+        self.snapshots = []
+        self.account = self.win.config.get("drive")
+        self.backup_button = self.button("createBackup", self.prepare_backup, True)
+        self.reload_button = self.button("listVersions", self.load_snapshots)
+        self.reload_button.setEnabled(bool(self.win.project and self.account))
+        self.backup_button.setEnabled(bool(self.win.fresh and self.account))
+        top.addWidget(self.reload_button)
+        top.addWidget(self.backup_button)
+        layout.addWidget(label(t["versionIntro"], "muted", True))
+        self.status = label(
+            t["pendingVersions"] if self.reload_button.isEnabled() else t["noProject"],
+            "state",
+            True,
+        )
+        layout.addWidget(self.status)
+        self.backups = table(
+            [t[k] for k in ("version", "snapshot", "countFiles", "raw", "status")], 1
+        )
+        self.backups.setColumnWidth(0, 146)
+        self.backups.setColumnWidth(4, 122)
+        self.backups.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.backups.itemSelectionChanged.connect(self.snapshot_buttons)
+        layout.addWidget(self.backups, 1)
+        layout.addWidget(label(t["versionHint"], "muted", True))
+        bottom = box(QHBoxLayout())
+        self.folder_button = self.button("open", self.open_backup)
+        self.folder_button.hide()
+        bottom.addWidget(self.folder_button)
+        bottom.addStretch()
+        self.verify_backup = self.button("verify", self.verify_version)
+        self.recover_backup = self.button("restore", self.restore_version, True)
+        bottom.addWidget(self.verify_backup)
+        bottom.addWidget(self.recover_backup)
+        layout.addLayout(bottom)
+        self.snapshot_buttons()
+
+    def snapshot_buttons(self):
+        for b in (self.verify_backup, self.recover_backup):
+            b.setEnabled(len(selected(self.backups)) == 1)
+
+    def show_snapshots(self, items):
+        self.snapshots = items
+        self.status.setText(
+            self.win.project["name"] + "   ·   " + self.t["version"] + f"   {len(items)}"
+        )
+        fill(
+            self.backups,
+            [
+                (
+                    s.key[:14],
+                    datetime.fromisoformat(s.created).astimezone().strftime("%Y-%m-%d %H:%M"),
+                    s.files,
+                    amount(s.size),
+                    "—",
+                )
+                for s in items
+            ],
+        )
+        if items:
+            self.backups.selectRow(0)
+        self.snapshot_buttons()
+
+    def load_snapshots(self):
+        self.folder_button.hide()
+        self.show_snapshots([])
+        self.run(
+            lambda tell: backup.history(self.win.project, self.account).list(), self.show_snapshots
+        )
+
+    def prepare_backup(self):
+        p, lang, a = self.win.project, self.win.lang, self.account
+        self.run(lambda tell: backup.preview(p, lang, a, tell), self.confirm_backup)
+
+    def confirm_backup(self, proposal):
+        p, lang, a = self.win.project, self.win.lang, self.account
+        if (
+            QMessageBox.question(
+                self,
+                "AgentHandoff",
+                self.t["backupAsk"].format(proposal.count, amount(proposal.size))
+                + "\n"
+                + a["root"],
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+
+        def write(tell):
+            item = backup.publish(p, lang, a, proposal, tell)
+            return item, backup.history(p, a).list()
+
+        def done(result):
+            item, items = result
+            self.show_snapshots(items)
+            self.message.setText(
+                self.t["backupSame"]
+                if item.key == proposal.parent
+                else self.t["backupOK"].format(item.files)
+            )
+
+        self.run(write, done)
+
+    def verify_version(self):
+        row = selected(self.backups)[0]
+        snap = self.snapshots[row]
+        self.backups.item(row, 4).setText("—")
+
+        def done(ok):
+            self.backups.item(row, 4).setText(self.t["ok" if ok else "bad"])
+            self.message.setText(
+                self.t["backupOK"].format(snap.files) if ok else self.t["badBackup"]
+            )
+
+        self.run(
+            lambda tell: backup.history(self.win.project, self.account).verify(snap.key, tell), done
+        )
+
+    def restore_version(self):
+        row = selected(self.backups)[0]
+        snap = self.snapshots[row]
+        self.backups.item(row, 4).setText("—")
+        self.folder_button.hide()
+
+        def done(path):
+            self.backup_path = path
+            self.folder_button.show()
+            self.backups.item(row, 4).setText(self.t["ok"])
+            self.message.setText(self.t["restored"] + " · " + str(path))
+
+        def restore(tell):
+            root = mg.vault(self.win.config).root / "project-restore"
+            return backup.restore(self.win.project, self.account, snap.key, root, tell)
+
+        self.run(restore, done)
+
+    def open_backup(self):
+        try:
+            store.check_path(self.backup_path)
+            if self.backup_path.is_dir() and QDesktopServices.openUrl(
+                QUrl.fromLocalFile(str(self.backup_path))
+            ):
+                return
+        except (OSError, store.Blocked):
+            pass
+        self.message.setText(self.t["fail"])
+
+    def build_upkeep(self, layout, top):
+        t = self.t
+        self.candidates = []
+        self.planner = self.button("plan", self.plan_space, True)
+        top.addWidget(self.planner)
+        layout.addWidget(label(t["maintIntro"], "muted", True))
+        self.gain = label(t["intro"], "state", True)
+        layout.addWidget(self.gain)
+        self.reasons = (
+            "allStatus",
+            "ready",
+            "undo",
+            "unverified",
+            "compressed",
+            "recent",
+            "protected",
+            "small",
+            "unsupported",
+        )
+        line = box(QHBoxLayout())
+        self.reason = combo([t[k] for k in self.reasons])
+        self.reason.currentIndexChanged.connect(self.refine_plan)
+        line.addWidget(self.reason)
+        line.addStretch()
+        self.uncompress = self.button("undo", lambda: self.change_space(True))
+        self.compress = self.button("compress", lambda: self.change_space(False), True)
+        line.addWidget(self.uncompress)
+        line.addWidget(self.compress)
+        layout.addLayout(line)
+        self.space = table([t[k] for k in ("name", "key", "size", "estimate", "status")])
+        self.space.setColumnWidth(1, 158)
+        self.space.setColumnWidth(4, 140)
+        self.space.itemSelectionChanged.connect(self.space_select)
+        layout.addWidget(self.space, 1)
+        self.space_select()
+        self.auto = QCheckBox(t["autoCheck"])
+        self.auto_pack = QCheckBox(t["autoPack"])
+        self.auto.setChecked(self.win.config.get("hourly_check") is True)
+        self.auto_pack.setChecked(
+            self.auto.isChecked() and self.win.config.get("hourly_compression") is True
+        )
+        self.auto_pack.setEnabled(self.auto.isChecked())
+        for b in (self.auto, self.auto_pack):
+            layout.addWidget(b)
+            b.clicked.connect(self.set_schedule)
+
+    def set_schedule(self):
+        cfg = self.win.config
+        if not self.auto.isChecked():
+            self.auto_pack.setChecked(False)
+        if self.auto_pack.isChecked() and not cfg.get("hourly_compression"):
+            if (
+                QMessageBox.question(
+                    self,
+                    "AgentHandoff",
+                    self.t["autoAsk"],
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                != QMessageBox.Yes
+            ):
+                self.auto_pack.setChecked(False)
+        updated = {
+            **cfg,
+            "hourly_check": self.auto.isChecked(),
+            "hourly_compression": self.auto_pack.isChecked(),
+        }
+        try:
+            store.save(updated)
+            cfg.update(updated)
+        except (OSError, store.Blocked):
+            self.auto.setChecked(cfg.get("hourly_check") is True)
+            self.auto_pack.setChecked(cfg.get("hourly_compression") is True)
+            self.message.setText(self.t["fail"])
+        self.auto_pack.setEnabled(self.auto.isChecked())
+
+    def scheduled(self):
+        if (
+            not self.auto.isChecked()
+            or self.win.job
+            or self.win.quitting
+            or QApplication.activeModalWidget()
+            or not self.win.isVisible()
+        ):
+            return
+        self.plan_space(automatic=True)
+
+    def plan_space(self, checked=False, *, automatic=False):
+        cfg = self.win.config
+        auto_pack = automatic and self.auto.isChecked() and self.auto_pack.isChecked()
+
+        def job(tell):
+            view = mg.inspect(cfg, tell)
+            rows = maintenance.plan(cfg, view, tell)
+            result = None
+            if auto_pack and mg.level(view.report.total) >= 3 and not view.report.errors:
+                ready = list(maintenance.automatic(cfg, rows))
+                if ready:
+                    result = maintenance.apply(cfg, ready, tell)
+                    view = mg.inspect(cfg, tell)
+                    rows = maintenance.plan(cfg, view, tell)
+            return view, rows, result
+
+        def finished(result):
+            self.show_plan(result)
+            if (
+                automatic
+                and not result[2]
+                and (result[0].report.errors or mg.level(result[0].report.total))
+            ):
+                self.message.setText(self.state.text() + " · " + amount(result[0].report.total))
+
+        self.run(job, finished)
+
+    def show_plan(self, result):
+        view, rows, changes = result
+        self.display(view)
+        self.candidates = sorted(rows, key=lambda r: (not r.eligible, r.reason != "undo", -r.bytes))
+        ready = [r for r in rows if r.eligible]
+        t = self.t
+        self.gain.setText(
+            t["maintSummary"].format(
+                len(ready),
+                amount(sum(r.estimate for r in ready)),
+                sum(r.reason == "undo" for r in rows),
+            )
+        )
+        if view.report.errors or view.catalog is None:
+            self.gain.setText(t["warn"] if view.report.errors else t["unavailable"])
+        fill(
+            self.space,
+            [
+                (
+                    r.session.project or "—",
+                    r.session.session_id,
+                    amount(r.bytes),
+                    amount(r.estimate) if r.eligible else "—",
+                    t[r.reason],
+                )
+                for r in self.candidates
+            ],
+        )
+        self.refine_plan()
+        if changes:
+            self.message.setText(
+                t["doneMaint"].format(
+                    changes.changed, changes.skipped, changes.failed, amount(changes.released)
+                )
+            )
+
+    def refine_plan(self, *_):
+        self.space.clearSelection()
+        reason = self.reasons[self.reason.currentIndex()]
+        for i, r in enumerate(self.candidates):
+            self.space.setRowHidden(i, reason != "allStatus" and r.reason != reason)
+        self.space_select()
+
+    def space_select(self):
+        rows = [self.candidates[i] for i in selected(self.space)]
+        self.compress.setEnabled(bool(rows) and all(r.eligible for r in rows))
+        self.uncompress.setEnabled(bool(rows) and all(r.reason == "undo" for r in rows))
+
+    def change_space(self, undo):
+        rows = [self.candidates[i] for i in selected(self.space)]
+        if not rows or not all(r.reason == ("undo" if undo else "ready") for r in rows):
+            return
+        if (
+            QMessageBox.question(
+                self,
+                "AgentHandoff",
+                self.t["maintAsk"].format(len(rows)),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        cfg = self.win.config
+
+        def apply(tell):
+            result = maintenance.apply(cfg, rows, tell, undo=undo)
+            view = mg.inspect(cfg, tell)
+            return view, maintenance.plan(cfg, view, tell), result
+
+        self.run(apply, self.show_plan)
 
     def build_drive(self, layout, top):
         t = self.t
